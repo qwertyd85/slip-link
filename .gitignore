@@ -1,0 +1,10 @@
+# 工具自动生成的临时产物，不需要进仓库
+.screenshots/
+.trae-html-share-packages/
+.trae/
+.vscode/
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+desktop.ini

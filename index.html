@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SlipLink · 纯前端短链与点击统计</title>
+  <meta name="description" content="无需后端的短链生成与点击统计系统，支持有效期、停用、备注、访问密码、二维码与增强统计。">
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+  <!-- 跳转中 / 404 占位 -->
+  <div id="splash" class="splash" hidden>
+    <div class="splash-box">
+      <div id="splashSpinner" class="spinner" aria-hidden="true"></div>
+      <h1 id="splashTitle">正在跳转…</h1>
+      <p class="muted"><span id="splashDesc">目标站点</span> <span id="splashTarget">—</span></p>
+
+      <!-- 访问密码 -->
+      <form id="splashPasswordForm" class="splash-panel" hidden>
+        <label class="small muted" for="splashPassword">此短链受密码保护，请输入访问密码</label>
+        <div class="splash-input-row">
+          <input id="splashPassword" type="password" maxlength="32" autocomplete="off" required>
+          <button class="btn primary" type="submit">验证</button>
+        </div>
+        <p id="splashPasswordMsg" class="small" role="alert"></p>
+      </form>
+
+      <a id="splashFallback" class="btn primary" href="#" hidden>手动前往</a>
+      <a id="splashHome" class="link-quiet" href="./" hidden>返回首页</a>
+    </div>
+  </div>
+
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">⇢</span>
+        <div>
+          <h1>SlipLink</h1>
+          <p class="muted small">纯前端短链 · 点击统计 · 有效期 · 密码访问 · 二维码</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="modeBadge" class="badge">本地存储</span>
+        <button id="btnSettings" class="btn ghost" type="button">数据源设置</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="card">
+        <h2>生成短链</h2>
+        <form id="createForm" class="create-form" autocomplete="off">
+          <div class="create-row">
+            <div class="field grow">
+              <label for="url">目标地址</label>
+              <input id="url" name="url" type="text" inputmode="url" placeholder="https://example.com/very/long/path?utm_source=card" required>
+            </div>
+            <div class="field">
+              <label for="slug">自定义短码 <span class="hint">可选</span></label>
+              <input id="slug" name="slug" type="text" maxlength="20" placeholder="promo2026">
+            </div>
+            <button class="btn primary" type="submit">生成</button>
+          </div>
+          <div class="options-row">
+            <div class="field">
+              <label for="note">备注 <span class="hint">可选</span></label>
+              <input id="note" name="note" type="text" maxlength="40" placeholder="如：课程群">
+            </div>
+            <div class="field">
+              <label for="expiry">有效期 <span class="hint">可选</span></label>
+              <select id="expiry" name="expiry">
+                <option value="">永不过期</option>
+                <option value="60">1 分钟（演示用）</option>
+                <option value="3600">1 小时</option>
+                <option value="86400">1 天</option>
+                <option value="604800">7 天</option>
+                <option value="2592000">30 天</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="pwd">访问密码 <span class="hint">可选</span></label>
+              <input id="pwd" name="pwd" type="password" maxlength="32" placeholder="留空则不设密码">
+            </div>
+          </div>
+        </form>
+        <div id="result" class="result" hidden>
+          <span class="muted small">短链</span>
+          <a id="resultLink" href="#" target="_blank" rel="noopener"></a>
+          <button id="btnCopyResult" class="btn small" type="button">复制</button>
+        </div>
+        <p class="muted small note">短码只支持字母、数字、<code>-</code>、<code>_</code>，长度 2–20；留空自动生成 6 位随机短码。有效期 / 密码 / 停用均在浏览器端校验，属于课程演示级别的实现，不能当作真正的安全措施。</p>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>我的短链</h2>
+          <div class="section-tools">
+            <button id="btnSeed" class="btn small ghost" type="button">填充示例数据</button>
+            <button id="btnExport" class="btn small ghost" type="button">导出备份</button>
+            <button id="btnImport" class="btn small ghost" type="button">导入备份</button>
+            <input id="importFile" type="file" accept="application/json,.json" hidden>
+            <span id="summary" class="muted small"></span>
+          </div>
+        </div>
+        <div id="empty" class="empty">
+          <p>还没有短链，先在上面生成一条。</p>
+        </div>
+        <div class="table-wrap">
+          <table id="linksTable" hidden>
+            <thead>
+              <tr>
+                <th>短链 / 备注</th>
+                <th>目标地址</th>
+                <th class="num">点击</th>
+                <th>状态</th>
+                <th>创建时间</th>
+                <th class="actions-col">操作</th>
+              </tr>
+            </thead>
+            <tbody id="linksBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer muted small">
+      <span>静态部署即可使用：数据保存在当前浏览器（localStorage），或直连你自己的 Supabase。</span>
+      <span>提示：请通过 http(s) 访问本页，直接双击 file:// 打开会影响剪贴板与分享链接。</span>
+    </footer>
+  </div>
+
+  <!-- 统计弹窗 -->
+  <div id="statsModal" class="modal" hidden>
+    <div class="modal-panel wide" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+      <div class="modal-head">
+        <div class="modal-title-wrap">
+          <h3 id="statsTitle">短链统计</h3>
+          <a id="statsTarget" class="muted small ellipsis" href="#" target="_blank" rel="noopener"></a>
+        </div>
+        <button class="icon-btn" type="button" data-close aria-label="关闭">×</button>
+      </div>
+      <div id="statsBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 二维码弹窗 -->
+  <div id="qrModal" class="modal" hidden>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+      <div class="modal-head">
+        <div class="modal-title-wrap">
+          <h3 id="qrTitle">二维码</h3>
+          <span id="qrCode" class="muted small ellipsis"></span>
+        </div>
+        <button class="icon-btn" type="button" data-close aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body qr-body">
+        <div id="qrBox" class="qr-box"></div>
+        <p class="muted small">用手机扫码即可打开这条短链</p>
+        <button id="btnQrDownload" class="btn small" type="button">下载二维码</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div id="settingsModal" class="modal" hidden>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-head">
+        <h3 id="settingsTitle">数据源设置</h3>
+        <button class="icon-btn" type="button" data-close aria-label="关闭">×</button>
+      </div>
+      <form id="settingsForm" class="modal-body" autocomplete="off">
+        <fieldset class="radio-group">
+          <legend class="muted small">数据存放在哪里</legend>
+          <label class="radio">
+            <input type="radio" name="mode" value="local" checked>
+            <span><strong>浏览器本地</strong><em>localStorage，开箱即用，仅当前浏览器可见</em></span>
+          </label>
+          <label class="radio">
+            <input type="radio" name="mode" value="supabase">
+            <span><strong>Supabase（REST）</strong><em>静态页面直连数据库，多设备共享，无需自建后端</em></span>
+          </label>
+        </fieldset>
+
+        <div id="sbFields" class="sb-fields" hidden>
+          <div class="field">
+            <label for="sbUrl">Project URL</label>
+            <input id="sbUrl" type="url" placeholder="https://xxxx.supabase.co">
+          </div>
+          <div class="field">
+            <label for="sbKey">anon public key</label>
+            <input id="sbKey" type="text" placeholder="eyJhbGciOi...">
+          </div>
+          <details class="sql-details">
+            <summary>首次使用？展开建表 SQL</summary>
+            <pre id="sqlSnippet" class="code-block"></pre>
+            <button id="btnCopySql" class="btn small" type="button">复制 SQL</button>
+            <p class="muted small note">本版本新增了 note / enabled / expires_at / pwd_hash 四列；之前建过表的话直接重跑整段 SQL 即可升级（脚本可以重复执行）。演示用策略对外开放读写，生产环境请配合登录鉴权收紧 RLS。</p>
+          </details>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn ghost" type="button" data-close>取消</button>
+          <button class="btn primary" type="submit">保存并测试连接</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+  <script src="assets/qrcode.min.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
