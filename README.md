@@ -67,26 +67,3 @@ python -m http.server 8000
 - 页面在 `https://` 下直连 `https://xxx.supabase.co/rest/v1/...`，Supabase 默认允许跨域，无需额外配置 CORS。
 
 
-## 答辩演示流程（约 3 分钟）
-
-1. 生成一条短链：填备注「课程群」、有效期「1 小时」、访问密码 `abc123` → 列表显示备注、🔒 密码保护、状态「正常」
-2. 点「统计」→ 看新增的 6 个 KPI（含高峰时段、最活跃星期）、24 小时分布图、星期×时段热力图、设备分布
-3. 点「二维码」→ 弹窗出二维码，可下载 PNG；用手机扫码能打开（如果暴露到局域网）
-4. 打开这条短链 → 出现「此短链受密码保护」→ 输错密码提示「密码不正确，请重试」→ 输 `abc123` → 跳转
-5. 点「停用」→ 打开短链显示「短链已停用」；再「启用」恢复
-6. 有效期选「1 分钟（演示用）」→ 约 1 分钟后打开 → 显示「短链已过期」
-7. 「导出备份」→ 清空后「导入备份」→ 数据恢复
-
-## 答辩时值得主动说的一句
-
-> 这是**纯前端**实现：密码只是把输入做 SHA-256 后存在 localStorage（或 Supabase 的 pwd_hash 列）里，懂技术的人看源码或改本地存储就能绕过；它防的是"随手点开的人"，不是真正的安全。生产环境必须把校验放到后端。我清楚这个边界。
-
-## 代码改动点（老师问“你改了哪里”）
-
-- `SQL`：`links` 加 `pwd_hash` 列；补 `update` 策略；SQL 可重复执行
-- `hashPassword()`：用 `crypto.subtle.digest('SHA-256')` 计算密码哈希（非安全上下文自动退化为 FNV 双哈希）
-- `runRedirect()`：加载短链后依次检查：停用 → 过期 → 是否需要密码 → 才跳转
-- `handlePasswordSubmit()` / `splashPasswordForm`：密码验证表单（错误提示、错误不记点击）
-- `openQr()` / `downloadQr()`：二维码弹窗，`new QRCode(...)` 生成 canvas，可下载 PNG
-- `openStats()`：新增 `hours`（24 小时计数）、`heat[7][24]`（星期×时段热力）、`devices`（设备分布）、`peakHour` / `busiestWeek`
-- 其余同方案 A：`db.updateLink()`、`isExpired()`、`linkStatus()`、`renderLinks()`、`handleCreate()`、`exportBackup()` / `importBackup()`
