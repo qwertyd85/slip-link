@@ -47,3 +47,10 @@ drop policy if exists "public insert clicks" on clicks;
 create policy "public insert clicks" on clicks for insert with check (true);
 drop policy if exists "public delete clicks" on clicks;
 create policy "public delete clicks" on clicks for delete using (true);
+
+-- 表权限：新版项目不再自动给 anon 授权，缺这段会报
+-- 42501 permission denied for table links
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on links  to anon, authenticated;
+grant select, insert, delete on clicks to anon, authenticated;
+grant usage, select on all sequences in schema public to anon, authenticated;

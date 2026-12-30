@@ -10,8 +10,8 @@
      访客第一次打开页面就会默认连这个库（anon key 本就公开，安全靠 RLS 策略）。
      留空则默认走浏览器本地存储。 */
   const DEFAULT_SB = {
-    url: '',   // 例如 https://abcdefghijk.supabase.co
-    key: ''    // Supabase 控制台 → Project Settings → API → anon public
+    url: 'https://urimnatiwwjvunpsucot.supabase.co',
+    key: 'sb_publishable_fs_2UPAdYeeBSFoSmGBDvg_zHR7I0UA'
   };
 
   const SQL = `-- SlipLink · Supabase 建表 / 升级脚本
@@ -62,7 +62,13 @@ create policy "public read clicks"   on clicks for select using (true);
 drop policy if exists "public insert clicks" on clicks;
 create policy "public insert clicks" on clicks for insert with check (true);
 drop policy if exists "public delete clicks" on clicks;
-create policy "public delete clicks" on clicks for delete using (true);`;
+create policy "public delete clicks" on clicks for delete using (true);
+
+-- 表权限：新版项目不再自动给 anon 授权，缺这段会报 42501 permission denied
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on links  to anon, authenticated;
+grant select, insert, delete on clicks to anon, authenticated;
+grant usage, select on all sequences in schema public to anon, authenticated;`;
 
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
@@ -120,11 +126,17 @@ create policy "public delete clicks" on clicks for delete using (true);`;
     return cfg.url.replace(/\/+$/, '') + '/rest/v1/' + path;
   }
 
+  // 旧版 anon / service_role 是 JWT（eyJ...），要同时放 apikey 和 Authorization；
+  // 新版 sb_publishable_ / sb_secret_ 不是 JWT，只放 apikey 即可，否则会被判为非法 token
+  function authHeaders(key) {
+    const headers = { apikey: key };
+    if (/^ey[A-Za-z0-9_-]+\./.test(key)) headers.Authorization = 'Bearer ' + key;
+    return headers;
+  }
+
   async function sbRequest(path, options) {
     const opts = options || {};
-    const headers = Object.assign({
-      apikey: cfg.key,
-      Authorization: 'Bearer ' + cfg.key,
+    const headers = Object.assign(authHeaders(cfg.key), {
       'Content-Type': 'application/json'
     }, opts.headers || {});
     const res = await fetch(sbEndpoint(path), Object.assign({}, opts, { headers: headers }));
@@ -857,11 +869,9 @@ create policy "public delete clicks" on clicks for delete using (true);`;
 
   async function testSupabase(url, key) {
     const endpoint = url.replace(/\/+$/, '') + '/rest/v1/links?select=code&limit=1';
-    const res = await fetch(endpoint, {
-      headers: { apikey: key, Authorization: 'Bearer ' + key }
-    });
+    const res = await fetch(endpoint, { headers: authHeaders(key) });
     if (res.status === 404) throw new Error('未找到 links 表，请先在 SQL Editor 中执行建表 SQL');
-    if (!res.ok) throw new Error('连接失败 HTTP ' + res.status);
+    if (!res.ok) throw new Error('连接失败 HTTP ' + res.status + (res.status === 401 ? '，请检查 key 是否填错（不要用 secret key）' : ''));
     const data = await res.json();
     if (!Array.isArray(data)) throw new Error('返回格式异常，请检查 anon key 权限');
   }
